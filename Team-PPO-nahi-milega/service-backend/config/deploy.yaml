@@ -1,0 +1,85 @@
+# ── service-backend — FinAnalyse Python FastAPI ───────────────────────────────
+
+# ── Pipeline config ───────────────────────────────────────────────────────────
+helmReleaseName: finanalyse-backend
+namespace: team-ppo-nahi-milega
+helmChart: ./helm/nurix-service
+dockerfilePath: ./helm/Dockerfile
+
+docker:
+  buildArgs:
+    PYTHON_VERSION: "3.11"
+    BUILD_ENV: staging
+    PORT: "8000"
+
+image:
+  tag: latest
+
+# ── Helm values (nurix-service chart) ────────────────────────────────────────
+application:
+  container:
+    port: 8000
+    targetPort: 8000
+    command: ["uvicorn"]
+    args:
+      - "web.app:app"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8000"
+      - "--workers"
+      - "1"
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "2Gi"
+    limits:
+      cpu: "2000m"
+      memory: "6Gi"
+  healthCheck:
+    liveness:
+      path: "/health"
+      port: 8000
+      initialDelaySeconds: 30
+      periodSeconds: 10
+    readiness:
+      path: "/health"
+      port: 8000
+      initialDelaySeconds: 15
+      periodSeconds: 5
+  env:
+    LOG_LEVEL: "INFO"
+    APP_ENV: "staging"
+    MOCK_EXTRACTION: "false"
+    CORS_ORIGINS: "https://finanalyse.hack.nurixlabs.tech"
+    FRONTEND_URL: "https://finanalyse.hack.nurixlabs.tech"
+
+config:
+  configMapName: ""
+  secretName: "finanalyse-backend-secrets"
+
+service:
+  name: finanalyse-backend
+  type: ClusterIP
+  port: 80
+  targetPort: 8000
+
+ingress:
+  enabled: true
+  scheme: "internet-facing"
+  listenPorts: '[{"HTTP": 80},{"HTTPS": 443}]'
+  hosts:
+    - host: "finanalyse-backend-in.hack.nurixlabs.tech"
+      paths:
+        - path: /
+          pathType: Prefix
+
+pods:
+  replicas: 1
+
+hpa:
+  enabled: false
+
+global:
+  environment: "hack"
+  regionCode: "in"
